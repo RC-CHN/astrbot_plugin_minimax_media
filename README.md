@@ -6,9 +6,9 @@ Agent-driven AstrBot plugin for **MiniMax H3 Image** (`/v1/images/generations`, 
 
 - **100% Agent-controlled workflow**: Exposes 6 JSON-Schema `FunctionTool`s with zero slash commands and zero auto-sending to users. The agent inspects outputs and decides when to deliver via `send_message_to_user` or chain into the next step.
 - **Multimodal visual review**: Generated and edited images are returned as `CallToolResult` with both structured JSON (`url`, `size`, `revised_prompt`, `usage`) and `ImageContent`, so multimodal agents automatically inspect results before sending or feeding them into video generation.
-- **Unified async task queue**:
-  - Image & video tools validate parameters synchronously in foreground and immediately return a real ID (`img_...` for local image jobs, MiniMax `task_id` for video jobs).
-  - Default `auto_wake=True` wakes the main agent via `wake_main_agent` on completion (never orphans tasks); setting `auto_wake=False` + `minimax_tasks(action="wait", ids=[...], mode="all" | "any")` merges multi-task fan-out into a single wakeup.
+- **Smart sync/async workflow**:
+  - **Images (`background=false` default)** return JSON metadata + `ImageContent` directly in the same turn (~5–15s) for single-turn visual review and delivery, with optional `background=true` for parallel multi-job fan-out.
+  - **Videos / Context-IR / 2K Regeneration** validate and submit in <0.5s, returning the real MiniMax `task_id` immediately; default `auto_wake=true` wakes the main agent on completion, while `auto_wake=false` + `minimax_tasks(action="wait", ids=[...], mode="all" | "any")` merges multi-task fan-out into a single wakeup.
   - Supports mid-flight `query`, `list`, and `cancel` (`DELETE /v2/video_generation/{task_id}` for video or task cancellation for image jobs), plus `/stop` cancellation via `active_event_registry`.
 - **Seamless chat media extraction**: Pass `"current_message"` for image/video/audio inputs to automatically extract attachments from the current message, replied message, or recent media cache in the same session across wakeup turns.
 - **Bundled skill**: Includes `skills/minimax-media/SKILL.md` with model selection matrices, H3 prompt craft, Full 2K-Workflow, and async orchestration playbooks.

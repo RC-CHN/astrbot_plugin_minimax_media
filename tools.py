@@ -29,9 +29,9 @@ class MinimaxGenerateImageTool(FunctionTool[AstrAgentContext]):
     name: str = "minimax_generate_image"
     description: str = (
         "Generate 1-10 images from a text prompt using MiniMax H3 Image (POST /v1/images/generations). "
-        "Validates parameters immediately and runs asynchronously; on completion wakes you with JSON URLs/metadata "
-        "AND visual ImageContent so you can review before sending via send_message_to_user or chaining into edits/video. "
-        "Does NOT auto-send to the user."
+        "By default (background=false), waits inline (~5-15s) and directly returns JSON URLs/metadata PLUS visual ImageContent "
+        "in the same turn so you can review and deliver via send_message_to_user immediately. "
+        "Set background=true only when fanning out multiple separate image jobs in parallel. Does NOT auto-send to the user."
     )
     execution_timeout: float | None = 610.0
     parameters: dict[str, Any] = Field(
@@ -85,9 +85,13 @@ class MinimaxGenerateImageTool(FunctionTool[AstrAgentContext]):
                     "type": "boolean",
                     "description": "Add visible AIGC watermark (defaults to plugin config).",
                 },
+                "background": {
+                    "type": "boolean",
+                    "description": "Run asynchronously in the background (default false). Leave false for normal requests so you get the image directly in this turn; set true only for parallel multi-job fan-out.",
+                },
                 "auto_wake": {
                     "type": "boolean",
-                    "description": "Wake you automatically on completion (default true). Set false only when batching multiple jobs with minimax_tasks(action='wait').",
+                    "description": "Only used when background=true: wake automatically on completion (default true). Set false when batching with minimax_tasks(action='wait').",
                 },
             },
             "required": ["prompt"],
@@ -106,6 +110,7 @@ class MinimaxEditImageTool(FunctionTool[AstrAgentContext]):
     name: str = "minimax_edit_image"
     description: str = (
         "Edit or combine 1-16 reference images using MiniMax H3 Image (POST /v1/images/edits). "
+        "By default (background=false), waits inline and directly returns JSON URLs/metadata PLUS visual ImageContent in the same turn. "
         "Each item in `images` accepts a public URL, local file path, data URI, mm_file://{id}, or 'current_message' "
         "(auto-extracts images from the user's current/replied/recent message). "
         "Reference pictures in prompt as <Picture 1>, <Picture 2>, etc. Does NOT auto-send to the user."
@@ -165,9 +170,13 @@ class MinimaxEditImageTool(FunctionTool[AstrAgentContext]):
                     "type": "boolean",
                     "description": "Add visible AIGC watermark (defaults to plugin config).",
                 },
+                "background": {
+                    "type": "boolean",
+                    "description": "Run asynchronously in the background (default false). Leave false for normal requests.",
+                },
                 "auto_wake": {
                     "type": "boolean",
-                    "description": "Wake you automatically on completion (default true).",
+                    "description": "Only used when background=true: wake automatically on completion (default true).",
                 },
             },
             "required": ["prompt", "images"],
@@ -190,7 +199,8 @@ class MinimaxGenerateVideoTool(FunctionTool[AstrAgentContext]):
         "(r2va: reference_images<=9, reference_videos<=3, reference_audios<=3). "
         "Model limits: MiniMax-H3 (768P/2K, 4-15s); Highspeed (480P/768P, 4-15s); Lite (480P/768P, 4-15s, no adaptive in r2va); "
         "Max (480P/768P, 5-15s, supports prompt_expansion_mode). "
-        "Submits in <0.5s and returns the real MiniMax task_id; polls in background and wakes you when done. Does NOT auto-send to the user."
+        "Submits in <0.5s and returns the real MiniMax task_id; polls in background and wakes you automatically when done "
+        "(do NOT poll with query in the same turn — end your turn after submitting). Does NOT auto-send to the user."
     )
     execution_timeout: float | None = 1800.0
     parameters: dict[str, Any] = Field(

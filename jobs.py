@@ -476,6 +476,7 @@ class MediaJobManager:
         tool_args: dict[str, Any],
         payload: dict[str, Any],
         is_edit: bool,
+        background: bool = False,
         auto_wake: bool = True,
         resolved_inputs: list[str] | None = None,
     ) -> ToolExecResult:
@@ -496,7 +497,9 @@ class MediaJobManager:
         self._jobs[job_id] = job
         self._prune_old_jobs()
 
-        if _is_inline_caller(context):
+        # Images run inline by default (typically 5-15s) so the Agent inspects ImageContent
+        # in the same turn without extra wakeup overhead. Subagents also always run inline.
+        if not background or _is_inline_caller(context):
             await self._run_tracked_inline(
                 job,
                 self._execute_image_request(
@@ -538,6 +541,12 @@ class MediaJobManager:
             "kind": job.kind,
             "status": "running",
             "auto_wake": auto_wake,
+            "next_step": (
+                "Do NOT poll with minimax_tasks(action='query'). End your turn now; "
+                "you will be automatically woken up with the generated image(s) for review."
+                if auto_wake
+                else "After submitting all batch jobs, call minimax_tasks(action='wait', ids=[...], mode='all'|'any') and end your turn."
+            ),
         }
         if resolved_inputs:
             resp["resolved_inputs"] = resolved_inputs
@@ -624,6 +633,12 @@ class MediaJobManager:
             "kind": kind,
             "status": "queued",
             "auto_wake": auto_wake,
+            "next_step": (
+                "Do NOT poll with minimax_tasks(action='query'). Briefly tell the user if appropriate and end your turn; "
+                "you will be automatically woken up when this task finishes."
+                if auto_wake
+                else "After submitting all batch tasks, call minimax_tasks(action='wait', ids=[...], mode='all'|'any') and end your turn."
+            ),
         }
         if resolved_inputs:
             resp["resolved_inputs"] = resolved_inputs
@@ -667,6 +682,7 @@ class MediaJobManager:
             tool_args=kwargs,
             payload=payload,
             is_edit=False,
+            background=bool(kwargs.get("background", False)),
             auto_wake=bool(kwargs.get("auto_wake", True)),
         )
 
@@ -708,6 +724,7 @@ class MediaJobManager:
             tool_args=kwargs,
             payload=payload,
             is_edit=True,
+            background=bool(kwargs.get("background", False)),
             auto_wake=bool(kwargs.get("auto_wake", True)),
             resolved_inputs=resolved_inputs,
         )
@@ -1085,6 +1102,7 @@ class MediaJobManager:
                 "status": "waiting",
                 "mode": mode,
                 "ids": [j.job_id for j in jobs],
+                "next_step": "Do NOT poll with minimax_tasks(action='query'). End your turn now; you will be automatically woken up once ready.",
             }
         )
 

@@ -31,23 +31,24 @@ Hard video constraints:
 - **Mutual exclusion**: `first_frame` / `last_frame` cannot be combined with `reference_images` / `reference_videos` / `reference_audios`.
 - **Limits**: `reference_images <= 9`, `reference_videos <= 3` (2–15s each, total <=15s), `reference_audios <= 3` (2–15s each, total <=15s), total media <= 12.
 
-## 2. Async Queue & Delivery Rules
+## 2. Sync vs Async Workflow & Delivery Rules
 
-All generation tools validate inputs immediately and run asynchronously:
-- **Single task (default `auto_wake=true`)**:
-  1. Call `minimax_generate_image` / `minimax_edit_image` / `minimax_generate_video` / `minimax_video_context_ir` / `minimax_regenerate_video`.
-  2. Acknowledge briefly to the user (e.g. "正在生成，好了发给你") and end the turn.
-  3. On wakeup:
-     - **Images** arrive with visual `ImageContent` + cached local `path` + 24h `url`. Inspect the image visually first. If it has defects (wrong spelling, extra limbs, off-prompt), silently retry without spamming the user; once satisfied, deliver via `send_message_to_user(messages=[{"type": "image", "path": "<cached_path>"}])` or pass `url` into the next tool.
-     - **Videos** arrive with `content.url` (valid MP4 link, refreshable via `minimax_tasks(action="query", id=...)`). Deliver via `send_message_to_user(messages=[{"type": "video", "url": "<mp4_url>"}])`.
-- **Multi-task batch / fan-out**:
-  1. Submit multiple image or video tasks in the same turn with `auto_wake=false`.
-  2. Call `minimax_tasks(action="wait", ids=[...], mode="all")` once (or `mode="any"` for incremental delivery).
-  3. You wake up **once** with all results and all `ImageContent` previews together.
-- **Mid-flight control**:
+- **Images (`minimax_generate_image`, `minimax_edit_image`) — synchronous by default (`background=false`)**:
+  1. Call the tool directly; it returns JSON (`url`, `size`, `revised_prompt`) **plus visual `ImageContent` and cached local `path`** in the **same turn** (~5–15s).
+  2. Visually inspect the returned `ImageContent` right away. Never run `curl` or shell commands to download/inspect generated images.
+  3. If defective (wrong text, extra limbs, off-prompt), retry directly; once satisfied, deliver via `send_message_to_user(messages=[{"type": "image", "path": "<cached_path>"}])` or pass `url` into the next edit/video tool.
+  4. Only set `background=true, auto_wake=false` when intentionally firing multiple separate image prompts in parallel before `minimax_tasks(action="wait", ids=[...], mode="all")`.
+
+- **Videos, Context-IR, and 2K Regeneration — asynchronous**:
+  1. Call `minimax_generate_video`, `minimax_video_context_ir`, or `minimax_regenerate_video` (returns real MiniMax `task_id` in <0.5s).
+  2. **Do NOT call `minimax_tasks(action="query")` to poll in the same turn.** Briefly tell the user it is generating and **end your turn** — automatic wakeup (`auto_wake=true`) will notify you as soon as it finishes.
+  3. On wakeup, deliver finished videos via `send_message_to_user(messages=[{"type": "video", "url": "<mp4_url>"}])` (or chain Context-IR `content.prompt` / 768P `task_id` into the next step).
+  4. For multi-video fan-out: submit each task with `auto_wake=false`, call `minimax_tasks(action="wait", ids=[...], mode="all"|"any")` once, then **end your turn**.
+
+- **Mid-flight control (only when user asks or a URL expires)**:
   - Check status or refresh expired video URL: `minimax_tasks(action="query", id=...)`.
   - List recent tasks: `minimax_tasks(action="list")`.
-  - Cancel on user request: `minimax_tasks(action="cancel", id=...)` (immediately stops local polling so no late wakeup fires, and calls remote DELETE for queued/finished video tasks).
+  - Cancel on user request: `minimax_tasks(action="cancel", id=...)`.
 
 ## 3. Handling Chat Attachments Across Turns
 

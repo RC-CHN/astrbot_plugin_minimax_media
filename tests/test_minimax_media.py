@@ -208,8 +208,8 @@ async def test_task_ownership_and_batch_wait_races(monkeypatch, tmp_path):
     owner_ctx = _make_context(umo="test:FriendMessage:u1", role=AgentRole.MEMBER, session_id="conv-owner")
     other_ctx = _make_context(umo="test:FriendMessage:u2", role=AgentRole.MEMBER)
 
-    r1 = json.loads(await gen_tool.call(owner_ctx, prompt="cat 1"))
-    r2 = json.loads(await gen_tool.call(owner_ctx, prompt="cat 2"))
+    r1 = json.loads(await gen_tool.call(owner_ctx, prompt="cat 1", background=True))
+    r2 = json.loads(await gen_tool.call(owner_ctx, prompt="cat 2", background=True))
 
     # Cross-user member cannot query, wait, or cancel another session's job.
     assert "Permission denied" in await tasks_tool.call(other_ctx, action="query", id=r1["id"])
@@ -240,9 +240,14 @@ async def test_task_ownership_and_batch_wait_races(monkeypatch, tmp_path):
     assert again.content[0].type == "text"
     assert wakeup.await_count == 1
 
-    # Delegated subagent with is_subagent=True runs inline even when send_to_user=True.
+    # Default image generation (background=False) returns inline with ImageContent and zero wakeup.
+    inline_main = await gen_tool.call(owner_ctx, prompt="sync cat")
+    assert [b.type for b in inline_main.content] == ["text", "image"]
+    assert wakeup.await_count == 1
+
+    # Delegated subagent with is_subagent=True runs inline even when background=True and send_to_user=True.
     sub_ctx = _make_context(is_subagent=True, send_to_user=True)
-    inline = await gen_tool.call(sub_ctx, prompt="subagent cat")
+    inline = await gen_tool.call(sub_ctx, prompt="subagent cat", background=True)
     assert [b.type for b in inline.content] == ["text", "image"]
     assert wakeup.await_count == 1
     await mgr.shutdown()
