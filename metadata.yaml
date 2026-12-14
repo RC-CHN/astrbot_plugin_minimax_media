@@ -1,0 +1,6 @@
+name: astrbot_plugin_minimax_media
+display_name: MiniMax H3 Media
+desc: Agent-driven MiniMax H3 image generation/editing and Hailuo-03 (Video V2) generation, Context-IR, 2K regeneration, and async task queue plugin with bundled skill
+version: v0.1.0
+author: RC-CHN
+repo: https://github.com/RC-CHN/astrbot_plugin_minimax_media

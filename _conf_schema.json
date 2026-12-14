@@ -1,0 +1,49 @@
+{
+  "api_key": {
+    "description": "MiniMax API Key",
+    "type": "string",
+    "secret": true,
+    "default": "",
+    "hint": "Bearer API Key from MiniMax Open Platform (https://platform.minimax.cn). Falls back to MINIMAX_API_KEY env var when empty."
+  },
+  "base_url": {
+    "description": "MiniMax API Base URL",
+    "type": "string",
+    "default": "https://api.minimax.cn",
+    "hint": "Use https://api.minimax.cn (China) or https://api.minimax.io (International)."
+  },
+  "default_image_model": {
+    "description": "Default Image Model",
+    "type": "string",
+    "default": "MiniMax-H3-Image",
+    "options": [
+      "MiniMax-H3-Image",
+      "MiniMax-H3-Image-Highspeed"
+    ],
+    "hint": "Default model used when the agent does not specify an image model."
+  },
+  "default_video_model": {
+    "description": "Default Video Model",
+    "type": "string",
+    "default": "MiniMax-H3",
+    "options": [
+      "MiniMax-H3",
+      "MiniMax-H3-Highspeed",
+      "MiniMax-H3-Lite",
+      "MiniMax-H3-Max"
+    ],
+    "hint": "Default model used when the agent does not specify a video model."
+  },
+  "default_aigc_watermark": {
+    "description": "Default Visible AIGC Watermark",
+    "type": "bool",
+    "default": false,
+    "hint": "Whether to enable visible AIGC watermark by default when not specified per call."
+  },
+  "video_poll_interval": {
+    "description": "Video Poll Interval (seconds)",
+    "type": "int",
+    "default": 10,
+    "hint": "Polling interval in seconds for background video / Context-IR / regeneration tasks."
+  }
+}
